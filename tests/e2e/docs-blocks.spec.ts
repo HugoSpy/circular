@@ -32,8 +32,10 @@ test('le menu de blocs s’utilise au clavier et le titre est enregistré en Mar
   const menu = page.getByRole('region', { name: 'Commandes d’insertion' });
 
   await page.keyboard.type('/');
-  await expect(list.getByRole('option')).toHaveCount(13);
+  await expect(list.getByRole('option')).toHaveCount(18);
   await expect(list.getByRole('option', { name: 'Vue de collection', exact: true })).toBeVisible();
+  await expect(list.getByRole('option', { name: 'Créer une sous-page', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowDown');
   await expect(list.getByRole('option', { name: 'Texte', exact: true })).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowDown');
   const title = list.getByRole('option', { name: 'Titre', exact: true });
@@ -107,9 +109,6 @@ test.describe('menu de blocs sur écran tactile', () => {
 
 test('le tableau, l’encadré et le volet survivent au passage par la source Markdown', async ({ app, page }) => {
   const editor = await openBlankPage(app.page);
-  await page.getByRole('button', { name: '+ Bloc', exact: true }).click();
-  await expect(page.getByRole('option', { name: 'Tableau simple', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
   await page.keyboard.type('/tableau');
   await page.getByRole('option', { name: 'Tableau simple', exact: true }).click();
   const inserted = editor.getByRole('table');

@@ -13,6 +13,8 @@
 .docs-topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 63px; border-bottom: 1px solid var(--line); padding: 10px clamp(14px, 3vw, 38px); }
 .docs-topbar .button { text-decoration: none; flex: none; }
 .docs-breadcrumb { margin-right: auto; color: var(--muted); font-size: .85rem; }
+.docs-breadcrumb a { color: inherit; text-underline-offset: .2em; }
+.docs-breadcrumb a:hover { color: var(--accent); }
 .docs-mobile-menu, .docs-close-navigation { display: none; }
 .docs-content { max-width: 1170px; margin-inline: auto; padding: clamp(25px, 4vw, 62px) clamp(16px, 4.7vw, 68px) 60px; }
 .docs-document { max-width: 910px; }

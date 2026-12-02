@@ -35,18 +35,22 @@ export function placement(data: FormData): Placement {
     collectionId: String(data.get('collection') || '') || null };
 }
 
-export function pagePath(page: PageSummary, pages: ReadonlyMap<string, PageSummary>) {
-  const parts = [page.title];
+export function pageAncestors(page: PageSummary, pages: ReadonlyMap<string, PageSummary>) {
+  const ancestors: PageSummary[] = [];
   const visited = new Set([page.id]);
   let parent = page.parentId;
   while (parent && !visited.has(parent)) {
     visited.add(parent);
     const ancestor = pages.get(parent);
     if (!ancestor) break;
-    parts.unshift(ancestor.title);
+    ancestors.unshift(ancestor);
     parent = ancestor.parentId;
   }
-  return parts;
+  return ancestors;
+}
+
+export function pagePath(page: PageSummary, pages: ReadonlyMap<string, PageSummary>) {
+  return [...pageAncestors(page, pages).map(ancestor => ancestor.title), page.title];
 }
 
 export function PageFields({ page, parents, collections, parentId, collectionId, api }: {

@@ -118,7 +118,8 @@ test('une vue intégrée reflète les données et les réglages de la vue source
 
   await page.goto(host);
   await page.setViewportSize({ width: 390, height: 844 });
-  await button('+ Bloc').tap();
+  await doc.locator(':scope > p').last().tap();
+  await page.keyboard.type('/vue de');
   await page.getByRole('option', { name: 'Vue de collection', exact: true }).tap();
   await pick(empty.title, 'Toutes les pages');
   await expect(pane('Toutes les pages')).toContainText('Cette collection est vide.');

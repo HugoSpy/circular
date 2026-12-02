@@ -38,7 +38,10 @@ test('l’historique protège des conflits et la corbeille restaure le sous-arbr
   await dialog().getByRole('textbox', { name: 'Titre', exact: true }).fill('Guide renommé');
   await dialog().getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(heading('Guide renommé')).toBeVisible();
-  await main.getByRole('button', { name: 'Sous-page', exact: true }).click();
+  await editor.press('ControlOrMeta+End');
+  await editor.press('Enter');
+  await page.keyboard.type('/sous-page');
+  await page.getByRole('option', { name: 'Créer une sous-page', exact: true }).click();
   await create('Sous-page à restaurer');
   const childUrl = page.url();
   await nav.getByRole('link', { name: 'Guide renommé', exact: true }).click();
@@ -55,6 +58,7 @@ test('l’historique protège des conflits et la corbeille restaure le sous-arbr
   const data = await current.json();
   const update = await page.request.patch(endpoint + '/body', { data: { markdown: 'Édition concurrente', revision: data.revision } });
   expect(update.ok()).toBeTruthy();
+  const { revision: concurrentRevision } = await update.json();
   await dialog().getByRole('button', { name: 'Restaurer la révision 2', exact: true }).click();
   await expect(dialog().getByRole('button', { name: 'Annuler', exact: true })).toBeFocused();
   page.once('dialog', confirmation => confirmation.accept());
@@ -69,7 +73,7 @@ test('l’historique protège des conflits et la corbeille restaure le sous-arbr
   await expect(heading('Guide initial')).toBeVisible();
   await page.unroute(endpoint + '/body');
   await expect(editor).toHaveText('Version à retrouver');
-  await expect(main.getByText('Révision 6 créée.', { exact: true })).toBeVisible();
+  await expect(main.getByText(`Révision ${concurrentRevision + 1} créée.`, { exact: true })).toBeVisible();
   expect(page.url()).toBe(rootUrl);
 
   await main.getByText('Actions de la page', { exact: true }).click();

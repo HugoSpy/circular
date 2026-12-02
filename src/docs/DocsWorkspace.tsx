@@ -8,7 +8,7 @@ import { DocsEditor, DocsReader } from './DocsEditor';
 import type { GalleryReturnTarget, OpenGalleryPage } from './gallery-navigation';
 import { DocsAccessDialog, DocsDiscussion, DocsNotifications } from './DocsCollaboration';
 import { DocsHistory, DocsTrash } from './DocsLifecycle';
-import { DocsForm, FieldFields, PageFields, fieldInput, pagePath, placement } from './DocsForms';
+import { DocsForm, FieldFields, PageFields, fieldInput, pageAncestors, pagePath, placement } from './DocsForms';
 import { Cell, CollectionViews } from './DocsCollection';
 import { RelationCell, type SaveRelations } from './DocsRelations';
 import { DocLink } from './DocsLink';
@@ -18,7 +18,7 @@ import { SchemaDialog } from './DocsSchema';
 import { docsApi, docHref, followDoc, type DocCollection, type DocNotification, type DocPage, type DocsApi, type DocsIndex, type DocView,
   type OpenDoc, type PageSummary, type PropertyValue } from './api';
 
-type DocDialog = { kind: 'page'; page?: DocPage; parent: string | null; collection: string | null }
+type DocDialog = { kind: 'page'; page?: DocPage; parent: string | null; collection: string | null; waitForSave?: () => Promise<boolean> }
   | { kind: 'collection' | 'search' | 'templates' }
   | { kind: 'save-template'; pageId: string }
   | { kind: 'history'; pageId: string }
@@ -487,7 +487,15 @@ export function DocsWorkspace({ workspace, userId, selected, selectedView, open,
     {sidebar && navigation && createPortal(navigation, sidebar)}
     <header className="docs-topbar">
       <button className="button docs-mobile-menu" aria-label="Ouvrir la navigation Docs" aria-expanded={navigationOpen} onClick={toggleNavigation}><List size={20} /></button>
-      <div className="docs-breadcrumb">{[workspace.name, 'Docs', ...(currentPage ? pagePath(currentPage, pageMap) : collection ? [collection.title] : isTrash ? ['Corbeille'] : [])].join(' / ')}</div>
+      <nav className="docs-breadcrumb" aria-label="Fil d’Ariane">
+        {workspace.name} / Docs
+        {currentPage ? <>
+          {pageAncestors(currentPage, pageMap).map(ancestor => <span key={ancestor.id}>{' / '}
+            <a href={docHref(ancestor.id)} onClick={event => followDoc(event, ancestor.id, openPage)}>{ancestor.title}</a>
+          </span>)}
+          {' / '}{currentPage.title}
+        </> : collection ? ' / ' + collection.title : isTrash ? ' / Corbeille' : null}
+      </nav>
       {index && <div className="docs-row docs-topbar-actions">
         <button className="button" aria-haspopup="dialog" onClick={() => { setNotificationsOpen(true); refreshNotifications(); }}>
           Notifications{notifications?.some(item => !item.readAt) && ' · non lues'}
@@ -543,7 +551,6 @@ export function DocsWorkspace({ workspace, userId, selected, selectedView, open,
           {canEdit && <div className="docs-row">
             <button className="button" onClick={() => setDialog({ kind: 'save-template', pageId: page.id })}>Enregistrer comme modèle</button>
             <button className="button" onClick={() => setDialog({ kind: 'page', page: { ...page, ...currentPage }, parent: currentPage.parentId, collection: currentPage.collectionId })}>Paramètres de la page</button>
-            <button className="button primary" onClick={() => setDialog({ kind: 'page', parent: page.id, collection: null })}><Plus size={16} />Sous-page</button>
             <button className="button" onClick={() => setDialog({ kind: 'history', pageId: page.id })}>Historique</button>
             <PageActions busy={duplicating} duplicate={() => void duplicateDocument(page)}
               trash={() => setDialog({ kind: 'trash-page', page })} />
@@ -559,7 +566,8 @@ export function DocsWorkspace({ workspace, userId, selected, selectedView, open,
           </div>)}
         </section>}
         {canEdit ? <DocsEditor key={page.id + ":" + editorEpoch} page={page} api={api} pages={index.pages} collections={index.collections} refreshKey={notificationGeneration} openDoc={openPage} openGalleryPage={openGalleryPage}
-          registerGuard={attachGuard} onSaved={updateSavedPage} /> : <DocsReader key={page.id} page={page} api={api} pages={index.pages} collections={index.collections} refreshKey={notificationGeneration} openDoc={openPage} openGalleryPage={openGalleryPage} />}
+          registerGuard={attachGuard} onSaved={updateSavedPage}
+          createSubpage={waitForSave => setDialog({ kind: 'page', parent: page.id, collection: null, waitForSave })} /> : <DocsReader key={page.id} page={page} api={api} pages={index.pages} collections={index.collections} refreshKey={notificationGeneration} openDoc={openPage} openGalleryPage={openGalleryPage} />}
         <section className="docs-backlinks"><h2>Backlinks</h2>
           {page.backlinks.length ? page.backlinks.map(id => {
             const related = pageMap.get(id);
@@ -622,6 +630,9 @@ export function DocsWorkspace({ workspace, userId, selected, selectedView, open,
           if (!mayReplace()) return false;
           replaceDocument(await api.placePage(dialog.page.id, data, dialog.page.revision));
         } else {
+          if (dialog.waitForSave && !await dialog.waitForSave()) {
+            throw new Error('Le brouillon n’a pas pu être enregistré. Revenez à la page parente pour reprendre l’enregistrement.');
+          }
           const created = await api.createPage(data, String(values.get('template') || '') || null);
           if (created.skippedTemplateProperties) {
             setNotice({ id: created.id, text: 'Les propriétés du modèle devenues incompatibles ont été laissées vides.' });

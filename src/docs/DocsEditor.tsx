@@ -11,6 +11,7 @@ import type { OpenGalleryPage } from './gallery-navigation';
 const MarkdownVisual = lazy(() => import('./MarkdownVisual').then(module => ({ default: module.MarkdownVisual })));
 
 type Guard = (guard: (() => boolean) | null) => void;
+type WaitForDraft = () => Promise<boolean>;
 
 export function usePageDraft(page: DocPage, api: DocsApi, registerGuard: Guard, onSaved: (page: DocPage) => void) {
   const [draft, setDraft] = useState(page.markdown);
@@ -20,6 +21,8 @@ export function usePageDraft(page: DocPage, api: DocsApi, registerGuard: Guard, 
   const [conflict, setConflict] = useState<DocPage>();
   const dirty = draft !== saved.markdown;
   const saveRef = useRef(false);
+  const savedState = useRef<boolean | null>(true);
+  const draftWaiter = useRef<(saved: boolean) => void>(null);
 
   useEffect(() => {
     if (!dirty && !pending) return;
@@ -29,6 +32,17 @@ export function usePageDraft(page: DocPage, api: DocsApi, registerGuard: Guard, 
     window.addEventListener('beforeunload', beforeUnload);
     return () => { registerGuard(null); window.removeEventListener('beforeunload', beforeUnload); };
   }, [dirty, pending, registerGuard]);
+
+  useEffect(() => {
+    const ready = !dirty && !pending ? true : error ? false : null;
+    savedState.current = ready;
+    if (ready !== null) {
+      draftWaiter.current?.(ready);
+      draftWaiter.current = null;
+    }
+  }, [dirty, error, pending]);
+
+  useEffect(() => () => { draftWaiter.current?.(false); }, []);
 
   useEffect(() => {
     if (!dirty || pending || error) return;
@@ -61,7 +75,11 @@ export function usePageDraft(page: DocPage, api: DocsApi, registerGuard: Guard, 
     setError('');
   }
 
-  return { draft, setDraft, dirty, pending, error, conflict, retry };
+  const waitForSave: WaitForDraft = () => savedState.current === null
+    ? new Promise(resolve => { draftWaiter.current = resolve; })
+    : Promise.resolve(savedState.current);
+
+  return { draft, setDraft, dirty, pending, error, conflict, retry, waitForSave };
 }
 
 function LinkPicker({ request, pages, onClose }: { request: LinkRequest; pages: PageSummary[]; onClose: () => void }) {
@@ -115,8 +133,8 @@ type DocContentProps = {
   page: DocPage; api: DocsApi; pages: PageSummary[]; collections: CollectionSummary[]; openDoc: OpenDoc; openGalleryPage: OpenGalleryPage; refreshKey: number;
 };
 
-export function DocsEditor({ page, api, pages, collections, refreshKey, openDoc, openGalleryPage, registerGuard, onSaved }: DocContentProps & {
-  registerGuard: Guard; onSaved: (page: DocPage) => void;
+export function DocsEditor({ page, api, pages, collections, refreshKey, openDoc, openGalleryPage, registerGuard, onSaved, createSubpage }: DocContentProps & {
+  registerGuard: Guard; onSaved: (page: DocPage) => void; createSubpage: (waitForSave: WaitForDraft) => void;
 }) {
   const draft = usePageDraft(page, api, registerGuard, onSaved);
   const [source, setSource] = useState(false);
@@ -178,7 +196,7 @@ export function DocsEditor({ page, api, pages, collections, refreshKey, openDoc,
         : <Suspense fallback={<p>Chargement de l’éditeur…</p>}>
           <MarkdownVisual value={draft.draft} onChange={draft.setDraft} readOnly={false} references={titles}
             openLinks={setLink} visualLink={visualLink} openDoc={openDoc} openAttachment={setAttachment}
-            openEmbedded={request => setEmbedded(() => request)} assetHref={api.assetHref}
+            openEmbedded={request => setEmbedded(() => request)} createSubpage={() => createSubpage(draft.waitForSave)} assetHref={api.assetHref}
             onUnsupported={() => { setUnsupported(true); setSource(true); }} />
         </Suspense>}
     </EmbeddedViews.Provider>

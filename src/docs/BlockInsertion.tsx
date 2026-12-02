@@ -8,42 +8,39 @@ type Command = {
   name: string;
   icon: string;
   keywords: string;
-  toolbar?: { name: string; label: string };
   apply?: (chain: ChainedCommands) => ChainedCommands;
   attachment?: AttachmentKind;
   embedded?: boolean;
+  action?: 'createSubpage' | 'openExternalLink';
 };
 
-export const blockCommands = {
-  paragraph: { name: 'Texte', icon: '¶', keywords: 'paragraphe', apply: chain => chain.setParagraph() },
-  heading: {
-    name: 'Titre', icon: 'H2', keywords: 'entête heading', toolbar: { name: 'Titre de section', label: 'Titre' },
+const commands: Command[] = [
+  { name: 'Créer une sous-page', icon: '↳', keywords: 'sous page enfant nouvelle page', action: 'createSubpage' },
+  { name: 'Texte', icon: '¶', keywords: 'paragraphe', apply: chain => chain.setParagraph() },
+  {
+    name: 'Titre', icon: 'H2', keywords: 'entête heading',
     apply: chain => chain.toggleHeading({ level: 2 }),
   },
-  bulletList: {
-    name: 'Liste à puces', icon: '•', keywords: 'liste puces', toolbar: { name: 'Liste à puces', label: 'Liste' },
+  {
+    name: 'Liste à puces', icon: '•', keywords: 'liste puces',
     apply: chain => chain.toggleBulletList(),
   },
-  orderedList: {
-    name: 'Liste numérotée', icon: '1.', keywords: 'liste ordre', toolbar: { name: 'Liste numérotée', label: '1.' },
+  {
+    name: 'Liste numérotée', icon: '1.', keywords: 'liste ordre',
     apply: chain => chain.toggleOrderedList(),
   },
-  taskList: {
-    name: 'Liste à cocher', icon: '☐', keywords: 'tâche checklist', toolbar: { name: 'Liste de tâches', label: 'Tâche' },
+  {
+    name: 'Liste à cocher', icon: '☐', keywords: 'tâche checklist',
     apply: chain => chain.toggleTaskList(),
   },
-  quote: {
-    name: 'Citation', icon: '❝', keywords: 'extrait', toolbar: { name: 'Citation', label: 'Citation' },
+  {
+    name: 'Citation', icon: '❝', keywords: 'extrait',
     apply: chain => chain.toggleBlockquote(),
   },
-  codeBlock: {
-    name: 'Bloc de code', icon: '<>', keywords: 'code', toolbar: { name: 'Bloc de code', label: 'Bloc de code' },
+  {
+    name: 'Bloc de code', icon: '<>', keywords: 'code',
     apply: chain => chain.toggleCodeBlock(),
   },
-} satisfies Record<string, Command>;
-
-const commands: Command[] = [
-  ...Object.values(blockCommands),
   { name: 'Tableau simple', icon: '▦', keywords: 'table colonnes', apply: chain =>
     chain.insertTable({ rows: 2, cols: 2, withHeaderRow: true }) },
   { name: 'Encadré', icon: '!', keywords: 'note callout', apply: chain =>
@@ -53,13 +50,21 @@ const commands: Command[] = [
   { name: 'Fichier', icon: '↧', keywords: 'pdf pièce jointe', attachment: 'file' },
   { name: 'Image', icon: '▧', keywords: 'photo pièce jointe', attachment: 'image' },
   { name: 'Vue de collection', icon: '▦', keywords: 'tableau liste kanban intégrée', embedded: true },
+  { name: 'Gras', icon: 'G', keywords: 'bold', apply: chain => chain.toggleBold() },
+  { name: 'Italique', icon: 'I', keywords: 'italique', apply: chain => chain.toggleItalic() },
+  { name: 'Code en ligne', icon: '<>', keywords: 'code inline', apply: chain => chain.toggleCode() },
+  { name: 'Lien externe', icon: '↗', keywords: 'url hyperlien', action: 'openExternalLink' },
 ];
-type OpenAttachment = (kind: AttachmentKind) => void;
-type ChooseView = (insert: EmbeddedRequest) => void;
-type Query = { from: number; to: number; text: string; manual?: boolean };
+type BlockActions = {
+  attach: (kind: AttachmentKind) => void;
+  chooseView: (insert: EmbeddedRequest) => void;
+  createSubpage: () => void;
+  openExternalLink: () => void;
+};
+type Query = { from: number; to: number; text: string };
 type Menu = { query: Query; choices: Command[]; active: number };
 type PluginState = { menu: Menu | null; dismissed: Query | null; composing: boolean };
-type MenuEvent = 'up' | 'down' | 'dismiss' | 'compositionStart' | 'compositionEnd' | 'open';
+type MenuEvent = 'up' | 'down' | 'dismiss' | 'compositionStart' | 'compositionEnd';
 
 const key = new PluginKey<PluginState>('docsBlockInsertion');
 const menuId = 'docs-block-choices';
@@ -83,32 +88,15 @@ function sameQuery(left: Query | null, right: Query | null) {
   return !!left && !!right && left.from === right.from && left.to === right.to && left.text === right.text;
 }
 
-function matchesSelection(state: EditorState, query: Query) {
-  if (!query.manual) return sameQuery(query, queryAtCursor(state));
-  const { selection } = state;
-  return selection.empty && selection.from === query.from;
-}
-
-export function openBlockMenu(editor: Editor) {
-  const view = editor.view;
-  if (!view.state.selection.empty) editor.commands.setTextSelection(view.state.selection.to);
-  view.focus();
-  view.dispatch(view.state.tr.setMeta(key, 'open'));
-}
-
-function currentMenu(editor: Editor) {
-  return key.getState(editor.state)?.menu;
-}
-
-function applyBlock(editor: Editor, command: Command, attach: OpenAttachment, chooseView: ChooseView): boolean {
-  const menu = currentMenu(editor);
-  if (!editor.isEditable || !menu || !menu.choices.includes(command) || !matchesSelection(editor.state, menu.query)) return false;
+function applyBlock(editor: Editor, command: Command, actions: BlockActions): boolean {
+  const menu = key.getState(editor.state)?.menu;
+  if (!editor.isEditable || !menu || !menu.choices.includes(command) || !sameQuery(menu.query, queryAtCursor(editor.state))) return false;
 
   const { from, to } = menu.query;
   if (command.embedded) {
     const document = editor.state.doc;
     editor.view.dispatch(editor.state.tr.setMeta(key, 'dismiss'));
-    chooseView(reference => {
+    actions.chooseView(reference => {
       if (editor.isDestroyed || !editor.isEditable || !editor.state.doc.eq(document)) return;
       editor.chain().command(({ tr }) => { closeHistory(tr); return true; })
         .insertContentAt({ from, to }, { type: 'docsEmbeddedView', attrs: reference }).focus().run();
@@ -122,16 +110,24 @@ function applyBlock(editor: Editor, command: Command, attach: OpenAttachment, ch
   }).deleteRange({ from, to });
   if (command.attachment) {
     if (!chain.run()) return false;
-    attach(command.attachment);
+    actions.attach(command.attachment);
+    return true;
+  }
+  if (command.action) {
+    if (!chain.run()) return false;
+    actions[command.action]();
     return true;
   }
   return command.apply?.(chain).focus().run() ?? false;
 }
 
-export const BlockInsertion = Extension.create<{ onMenu: (menu: Menu | null) => void; attach: OpenAttachment; chooseView: ChooseView }>({
+export const BlockInsertion = Extension.create<{ onMenu: (menu: Menu | null) => void; actions: BlockActions }>({
   name: 'docsBlockInsertion',
   priority: 110,
-  addOptions: () => ({ onMenu: () => undefined, attach: () => undefined, chooseView: () => undefined }),
+  addOptions: () => ({
+    onMenu: () => undefined,
+    actions: { attach: () => undefined, chooseView: () => undefined, createSubpage: () => undefined, openExternalLink: () => undefined },
+  }),
   addProseMirrorPlugins() {
     const { editor, options } = this;
     return [new Plugin<PluginState>({
@@ -141,17 +137,12 @@ export const BlockInsertion = Extension.create<{ onMenu: (menu: Menu | null) => 
         apply(transaction, previous, _old, state) {
           const event: MenuEvent | undefined = transaction.getMeta(key);
           const query = queryAtCursor(state);
-          if (event === 'open' && editor.isEditable) {
-            const { from, to } = state.selection;
-            return { menu: { query: { from, to, text: '', manual: true }, choices: commands, active: 0 },
-              dismissed: null, composing: false };
-          }
           if (event === 'compositionStart') return { menu: null, dismissed: null, composing: true };
           if (event === 'dismiss') return { ...previous, menu: null, dismissed: query };
           if (previous.composing && event !== 'compositionEnd') return previous;
 
           const menu = previous.menu;
-          if (menu && !transaction.docChanged && matchesSelection(state, menu.query)) {
+          if (menu && !transaction.docChanged && sameQuery(menu.query, query)) {
             if (!menu.choices.length || (event !== 'up' && event !== 'down')) return previous;
             const step = event === 'up' ? -1 : 1;
             return { ...previous, menu: { ...menu, active: (menu.active + step + menu.choices.length) % menu.choices.length } };
@@ -179,7 +170,7 @@ export const BlockInsertion = Extension.create<{ onMenu: (menu: Menu | null) => 
             view.dispatch(view.state.tr.setMeta(key, event.key === 'ArrowUp' ? 'up' : 'down'));
             return true;
           }
-          return event.key === 'Enter' && applyBlock(editor, menu.choices[menu.active], options.attach, options.chooseView);
+          return event.key === 'Enter' && applyBlock(editor, menu.choices[menu.active], options.actions);
         },
         handleDOMEvents: {
           blur(view) {
@@ -215,7 +206,7 @@ export const BlockInsertion = Extension.create<{ onMenu: (menu: Menu | null) => 
   },
 });
 
-export function BlockMenu({ editor, menu, attach, chooseView }: { editor: Editor; menu: Menu; attach: OpenAttachment; chooseView: ChooseView }) {
+export function BlockMenu({ editor, menu, actions }: { editor: Editor; menu: Menu; actions: BlockActions }) {
   const ref = useRef<HTMLElement>(null);
   const activeId = menu.choices.length ? 'docs-block-choice-' + menu.active : undefined;
 
@@ -238,7 +229,7 @@ export function BlockMenu({ editor, menu, attach, chooseView }: { editor: Editor
     const viewport = window.visualViewport;
 
     function place() {
-      if (!element || editor.isDestroyed || !matchesSelection(editor.state, menu.query)) return;
+      if (!element || editor.isDestroyed || !sameQuery(menu.query, queryAtCursor(editor.state))) return;
       const cursor = editor.view.coordsAtPos(menu.query.to);
       const margin = 12;
       const viewportLeft = viewport?.offsetLeft ?? 0;
@@ -284,7 +275,7 @@ export function BlockMenu({ editor, menu, attach, chooseView }: { editor: Editor
     <div id={menuId} className="docs-block-options" role="listbox" aria-label="Types de bloc" hidden={!menu.choices.length}>
       {menu.choices.map((command, index) => <div key={command.name} id={'docs-block-choice-' + index} role="option"
         aria-selected={index === menu.active} onPointerDown={event => event.preventDefault()}
-        onClick={() => applyBlock(editor, command, attach, chooseView)}>
+        onClick={() => applyBlock(editor, command, actions)}>
         <span className="docs-block-icon" aria-hidden="true">{command.icon}</span>{command.name}
       </div>)}
     </div>

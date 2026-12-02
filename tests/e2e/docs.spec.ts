@@ -1,5 +1,7 @@
 import { expect, test } from './fixtures';
 
+test.use({ hasTouch: true });
+
 test('Docs conserve les pages, les liens et les propriétés entre les vues', async ({ app, page }) => {
   await expect(app.page.getByRole('button', { name: 'Docs', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Docs', exact: true }).click();
@@ -14,10 +16,42 @@ test('Docs conserve les pages, les liens et les propriétés entre les vues', as
   }
   await main.getByRole('button', { name: 'Nouvelle page', exact: true }).click();
   await namePage('Accueil de l’atelier');
-  await main.getByRole('button', { name: 'Sous-page' }).click();
+  const parentUrl = page.url();
+  const editor = main.getByRole('textbox', { name: 'Contenu de la page' });
+  const subpage = page.getByRole('option', { name: 'Créer une sous-page', exact: true });
+  await expect(main.getByRole('group', { name: 'Mise en forme' })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Sous-page', exact: true })).toHaveCount(0);
+  await editor.fill('Texte à conserver dans la page parente.');
+  await editor.press('End');
+  await editor.press('Enter');
+  await page.keyboard.type('/sous page');
+  await expect(subpage).toHaveAttribute('aria-selected', 'true');
+  await editor.press('Enter');
+  await expect(dialog()).toHaveAccessibleName('Nouvelle sous-page');
+  const parentOption = dialog().getByRole('combobox', { name: 'Page parente' });
+  const parentId = new URL(parentUrl).searchParams.get('docs')!;
+  await expect(parentOption).toHaveValue(parentId);
+  await dialog().getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveText('Texte à conserver dans la page parente.');
+  await expect(main.getByRole('status')).toHaveText('Enregistré');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(editor).toBeFocused();
+  await page.keyboard.type('/sous-page');
+  await subpage.tap();
   await namePage('Matériel');
   const childUrl = page.url();
-  const editor = main.getByRole('textbox', { name: 'Contenu de la page' });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.reload();
+  await expect(heading('Matériel')).toBeVisible();
+  const tree = sidebar.getByRole('region', { name: 'Pages de l’espace' });
+  await expect(tree.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Accueil de l’atelier', exact: true }) })
+    .getByRole('link', { name: 'Matériel', exact: true })).toBeVisible();
+  await main.getByRole('navigation', { name: 'Fil d’Ariane' }).getByRole('link', { name: 'Accueil de l’atelier' }).click();
+  await expect(heading('Accueil de l’atelier')).toBeVisible();
+  await expect(editor).toHaveText('Texte à conserver dans la page parente.');
+  await tree.getByRole('link', { name: 'Matériel', exact: true }).click();
+  await expect(heading('Matériel')).toBeVisible();
   await editor.fill('Le matériel nécessaire à l’atelier.');
   await expect(main.getByRole('status')).toHaveText('Enregistré');
   await main.getByRole('button', { name: 'Lien interne', exact: true }).click();
@@ -33,6 +67,7 @@ test('Docs conserve les pages, les liens et les propriétés entre les vues', as
   await expect(editor).toContainText('matériel nécessaire');
   await editor.getByRole('link', { name: 'Accueil de l’atelier' }).click();
   await expect(heading('Accueil de l’atelier')).toBeVisible();
+  await expect(editor).toHaveText('Texte à conserver dans la page parente.');
   await expect(main.getByRole('link', { name: 'Matériel', exact: true })).toBeVisible();
 
   await sidebar.getByRole('button', { name: 'Nouvelle collection', exact: true }).click();
