@@ -1,0 +1,97 @@
+<section id="circular-rappel-verification" class="viz-dotted-background" aria-label="Rappel de vérification de l’adresse e-mail">
+  <div class="workspace-preview">
+    <header class="workspace-header">
+      <a href="#circular-rappel-page">Docs</a>
+    </header>
+    <div class="workspace-content">
+      <h2 id="circular-rappel-page">Guide d’équipe</h2>
+      <p>Les procédures de l’équipe et les ressources utiles.</p>
+    </div>
+    <aside class="reminder" aria-label="Rappel de vérification">
+      <div class="reminder-copy">
+        <i data-lucide="mail" aria-hidden="true"></i>
+        <span>Confirmez votre adresse e-mail pour accepter les invitations.</span>
+      </div>
+      <button type="button" class="resend">Renvoyer le lien</button>
+      <button type="button" class="dismiss" aria-label="Fermer le rappel">
+        <span aria-hidden="true">×</span>
+      </button>
+      <p class="feedback" role="status"></p>
+    </aside>
+  </div>
+</section>
+<style>
+  #circular-rappel-verification {
+    --reminder-bg: #18191c;
+    --reminder-surface: #131416;
+    --reminder-control: #222328;
+    --reminder-line: #32343b;
+    --reminder-text: #f0f0f2;
+    --reminder-muted: #b7b7bf;
+    --reminder-accent: #f2cf63;
+    padding: clamp(8px, 2vw, 18px);
+    color: var(--reminder-text);
+    color-scheme: dark;
+    font: 14px/1.45 system-ui, sans-serif;
+  }
+  #circular-rappel-verification * { box-sizing: border-box }
+  #circular-rappel-verification [hidden] { display: none !important }
+  #circular-rappel-verification .workspace-preview {
+    position: relative; overflow: hidden; min-height: 260px;
+    border: 1px solid var(--reminder-line); border-radius: 12px; background: var(--reminder-surface);
+  }
+  #circular-rappel-verification .workspace-header { padding: 14px 20px; border-bottom: 1px solid var(--reminder-line) }
+  #circular-rappel-verification .workspace-header a { color: var(--reminder-text); text-underline-offset: .25em }
+  #circular-rappel-verification .workspace-content { padding: 105px 20px 20px }
+  #circular-rappel-verification h2 { margin: 0 0 6px; font-size: 23px }
+  #circular-rappel-verification .workspace-content p { margin: 0; color: var(--reminder-muted) }
+  #circular-rappel-verification .reminder {
+    position: absolute; inset: 12px 12px auto; width: max-content; max-width: calc(100% - 24px); margin-inline: auto;
+    display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; align-items: center; gap: 8px;
+    background: var(--reminder-bg); padding: 8px 10px 8px 14px; border: 1px solid var(--reminder-line);
+    border-radius: 10px; box-shadow: 0 8px 24px #0005;
+  }
+  #circular-rappel-verification .reminder-copy { display: flex; align-items: baseline; gap: 9px }
+  #circular-rappel-verification .reminder-copy svg { align-self: center; flex: none; color: var(--reminder-accent) }
+  #circular-rappel-verification button {
+    min-height: 44px; padding: 6px 12px; color: var(--reminder-text);
+    font: inherit; border: 1px solid #4e505a; border-radius: 7px; background: var(--reminder-control);
+  }
+  #circular-rappel-verification button:hover { background: #2b2c32 }
+  #circular-rappel-verification button:disabled { opacity: .7 }
+  #circular-rappel-verification :is(button, a):focus-visible { outline: 2px solid var(--reminder-accent); outline-offset: 2px }
+  #circular-rappel-verification .dismiss { grid-column: 3; grid-row: 1; width: 44px; padding: 0; border-color: transparent; background: transparent; font-size: 23px; line-height: 1 }
+  #circular-rappel-verification .feedback { grid-column: 1 / -1; margin: 0; color: var(--reminder-muted) }
+  #circular-rappel-verification .feedback:empty { display: none }
+  @media (max-width: 620px) {
+    #circular-rappel-verification .reminder { width: auto; grid-template-columns: minmax(0, 1fr) max-content }
+    #circular-rappel-verification .dismiss { grid-column: 2; align-self: start }
+    #circular-rappel-verification .resend { grid-column: 1 / -1; grid-row: 2; justify-self: start }
+    #circular-rappel-verification .workspace-content { padding-top: 145px }
+  }
+</style>
+<script>
+  (() => {
+    const root = document.getElementById('circular-rappel-verification');
+    const reminder = root.querySelector('.reminder');
+    const resend = root.querySelector('.resend');
+    const dismiss = root.querySelector('.dismiss');
+    const feedback = root.querySelector('.feedback');
+    let sending;
+    resend.addEventListener('click', () => {
+      resend.disabled = true;
+      resend.textContent = 'Envoi…';
+      feedback.textContent = '';
+      sending = window.setTimeout(() => {
+        resend.disabled = false;
+        resend.textContent = 'Renvoyer le lien';
+        feedback.textContent = 'Si votre adresse doit être confirmée, un lien vient d’être envoyé.';
+      }, 650);
+    });
+    dismiss.addEventListener('click', () => {
+      window.clearTimeout(sending);
+      reminder.hidden = true;
+      root.querySelector('.workspace-header a').focus();
+    });
+  })();
+</script>

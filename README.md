@@ -52,6 +52,8 @@ Ne pas inclure `compose.local.yaml` en production. L’application refuse une co
 
 ## Comptes, confidentialité et partage
 
+Le bouton « Fermer le rappel » masque le bandeau de vérification de l’adresse e-mail dans l’onglet jusqu’à la prochaine connexion. La [maquette du bandeau sur ordinateur et mobile](docs/mockups/rappel-verification.html) reprend le périmètre validé le 2 décembre 2026.
+
 Pour connecter un assistant IA aux projets et tickets, consulter le [guide MCP de Circular](docs/mcp/README.md).
 
 Inscription avec pseudo unique, adresse `@epita.fr` et mot de passe de 12 à 128 caractères ; connexion par pseudo ou adresse. Une confirmation par courriel est requise avant d’accéder aux invitations ciblées. En développement, le lien de confirmation apparaît dans les logs locaux ; en production, il est envoyé par le relais SMTP configuré.

@@ -1,0 +1,204 @@
+<section id="circular-menu-sous-page" aria-label="Maquette de l’éditeur Docs">
+  <div class="page">
+    <nav aria-label="Fil d’Ariane"><span>Docs</span><span aria-hidden="true">/</span><button type="button" class="parent">Guide d’équipe</button><span class="crumb-child" hidden></span></nav>
+    <h1>Guide d’équipe</h1>
+    <div class="controls"><span>Lien interne</span><span>Enregistré</span><span>Markdown</span></div>
+    <p class="existing">Les procédures de l’équipe et les ressources utiles.</p>
+    <div class="insertion">
+      <label class="sr" for="circular-sous-page-content">Contenu de la page</label>
+      <input id="circular-sous-page-content" type="text" autocomplete="off" placeholder="Tapez / pour insérer un bloc" aria-autocomplete="list" aria-controls="circular-sous-page-options">
+      <section class="palette" aria-label="Insérer un bloc" hidden>
+        <p>Insérer un bloc</p>
+        <div id="circular-sous-page-options" role="listbox" aria-label="Blocs"></div>
+        <p class="help">↑ ↓ Parcourir · Entrée Sélectionner · Échap Fermer</p>
+      </section>
+    </div>
+    <p class="child"><button type="button" hidden></button></p>
+    <div class="overlay" hidden>
+      <form role="dialog" aria-modal="true" aria-labelledby="circular-sous-page-dialog">
+        <h2 id="circular-sous-page-dialog">Nouvelle sous-page</h2>
+        <label>Titre<input name="title" required maxlength="160" placeholder="Titre de la page"></label>
+        <label>Page parente<select name="parent"><option>Guide d’équipe</option></select></label>
+        <label>Collection<select name="collection"><option>Aucune collection</option></select></label>
+        <label>Départ<select name="template"><option>Page vide</option></select></label>
+        <footer><button type="button" class="cancel">Annuler</button><button type="button" class="primary">Créer la page</button></footer>
+      </form>
+    </div>
+  </div>
+</section>
+<style>
+  #circular-menu-sous-page {
+    --docs-bg: #131416; --docs-panel: #202126; --docs-line: #41434b;
+    --docs-text: #f0f0f2; --docs-muted: #b7b7bf; --docs-accent: #f2cf63;
+    color: var(--docs-text); color-scheme: dark; font: 15px/1.5 system-ui, sans-serif;
+  }
+  #circular-menu-sous-page * { box-sizing: border-box }
+  #circular-menu-sous-page [hidden] { display: none !important }
+  #circular-menu-sous-page .page { position: relative; background: var(--docs-bg); padding: clamp(18px, 5%, 44px); border-radius: 12px; min-height: 340px }
+  #circular-menu-sous-page :is(nav,.controls,footer) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--docs-muted) }
+  #circular-menu-sous-page h1 { margin: 22px 0 12px; font-size: clamp(24px, 5vw, 35px); line-height: 1.15; overflow-wrap: anywhere }
+  #circular-menu-sous-page h2 { margin: 0 0 8px; font-size: 19px }
+  #circular-menu-sous-page .controls { font-size: 13px; padding-block: 9px; border-bottom: 1px solid var(--docs-line) }
+  #circular-menu-sous-page .controls span:nth-child(2) { margin-inline-start: auto }
+  #circular-menu-sous-page .existing { margin: 18px 0 2px }
+  #circular-menu-sous-page .child { margin: 12px 0 0 }
+  #circular-menu-sous-page :is(button,input,select) { font: inherit; color: inherit; min-height: 42px; border-radius: 6px }
+  #circular-menu-sous-page :is(button,input,select):focus-visible { outline: 2px solid var(--docs-accent); outline-offset: 2px }
+  #circular-menu-sous-page button { background: var(--docs-panel); border: 1px solid var(--docs-line); padding: 6px 12px }
+  #circular-menu-sous-page :is(nav,.child) button { background: transparent; padding-inline: 5px }
+  #circular-menu-sous-page input, #circular-menu-sous-page select { background: var(--docs-bg); border: 1px solid var(--docs-line); padding: 6px 10px; width: 100% }
+  #circular-menu-sous-page .insertion > input { padding-inline: 0; border-color: transparent; max-width: 430px }
+  #circular-menu-sous-page input::placeholder { color: var(--docs-muted) }
+  #circular-menu-sous-page .palette { width: min(100%, 340px); background: var(--docs-panel); border: 1px solid var(--docs-line); border-radius: 8px; padding: 4px; box-shadow: 0 8px 22px #0005 }
+  #circular-menu-sous-page .palette p { margin: 0; padding: 6px 8px; color: var(--docs-muted); font-size: 13px }
+  #circular-menu-sous-page [role=listbox] { max-height: 225px; overflow-y: auto }
+  #circular-menu-sous-page [role=option] { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border-color: transparent }
+  #circular-menu-sous-page [role=option] span { min-width: 24px; text-align: center; color: var(--docs-accent) }
+  #circular-menu-sous-page [role=option][aria-selected=true] { border-color: #5b5135; background: #332e1e }
+  #circular-menu-sous-page .overlay { position: absolute; z-index: 1; inset: 0; display: grid; align-items: start; justify-items: center; padding: 18px; border-radius: inherit; background: #000a }
+  #circular-menu-sous-page .page:has(.overlay:not([hidden])) { min-height: 490px }
+  #circular-menu-sous-page form { display: grid; gap: 10px; width: min(100%, 450px); background: var(--docs-panel); border: 1px solid var(--docs-line); border-radius: 10px; padding: 18px }
+  #circular-menu-sous-page form label { display: grid; gap: 4px }
+  #circular-menu-sous-page footer { justify-content: flex-end; color: var(--docs-text); margin-top: 6px }
+  #circular-menu-sous-page .primary { color: #211e13; background: var(--docs-accent); border-color: var(--docs-accent) }
+  #circular-menu-sous-page .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  @media (max-width: 480px) { #circular-menu-sous-page .help { display: none } }
+</style>
+<script>
+  (() => {
+    const root = document.getElementById('circular-menu-sous-page');
+    const field = root.querySelector('.insertion input');
+    const palette = root.querySelector('.palette');
+    const list = root.querySelector('[role=listbox]');
+    const overlay = root.querySelector('.overlay');
+    const form = overlay.querySelector('form');
+    const title = form.elements.namedItem('title');
+    const heading = root.querySelector('h1');
+    const parent = root.querySelector('.parent');
+    const breadcrumb = root.querySelector('.crumb-child');
+    const existing = root.querySelector('.existing');
+    const child = root.querySelector('.child button');
+    const commands = [
+      ['↳', 'Créer une sous-page', 'enfant nouvelle page'],
+      ['¶', 'Texte'], ['H2', 'Titre'], ['•', 'Liste à puces'], ['1.', 'Liste numérotée'],
+      ['☐', 'Liste à cocher'], ['❝', 'Citation'], ['<>', 'Bloc de code'], ['▦', 'Tableau simple'],
+      ['!', 'Encadré'], ['▸', 'Volet'], ['↧', 'Fichier'], ['▧', 'Image'], ['▦', 'Vue de collection'],
+      ['G', 'Gras'], ['I', 'Italique'], ['<>', 'Code en ligne'], ['↗', 'Lien externe'],
+    ];
+    const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    let active = 0;
+    let matches = [];
+    let parentDraft = '';
+    let childDraft = '';
+
+    function dismiss() {
+      palette.hidden = true;
+      field.removeAttribute('aria-activedescendant');
+    }
+
+    function showPage(openChild) {
+      const viewingChild = !breadcrumb.hidden;
+      if (viewingChild && openChild) return;
+      if (viewingChild) childDraft = field.value;
+      else if (openChild) parentDraft = field.value;
+      heading.textContent = openChild ? child.textContent : parent.textContent;
+      existing.hidden = openChild;
+      child.hidden = openChild || !child.textContent;
+      breadcrumb.textContent = '/ ' + child.textContent;
+      breadcrumb.hidden = !openChild;
+      parent.disabled = !openChild;
+      field.value = openChild ? childDraft : parentDraft;
+      dismiss();
+      field.focus();
+    }
+
+    function closeForm() {
+      overlay.hidden = true;
+      form.reset();
+      field.focus();
+    }
+
+    function choose(index) {
+      const choice = matches[index];
+      if (!choice) return;
+      field.value = '';
+      dismiss();
+      if (choice === commands[0]) {
+        overlay.hidden = false;
+        title.focus();
+      } else {
+        field.focus();
+      }
+    }
+
+    function renderMenu() {
+      list.replaceChildren();
+      if (!matches.length) {
+        const empty = document.createElement('p');
+        empty.textContent = 'Aucun bloc trouvé.';
+        list.append(empty);
+        field.removeAttribute('aria-activedescendant');
+        return;
+      }
+      matches.forEach(([icon, name], index) => {
+        const option = document.createElement('button');
+        const symbol = document.createElement('span');
+        option.type = 'button';
+        option.id = 'circular-sous-page-option-' + index;
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(index === active));
+        symbol.textContent = icon;
+        symbol.setAttribute('aria-hidden', 'true');
+        option.append(symbol, name);
+        option.addEventListener('click', () => choose(index));
+        list.append(option);
+      });
+      field.setAttribute('aria-activedescendant', list.children[active].id);
+    }
+
+    field.addEventListener('input', () => {
+      if (!field.value.startsWith('/')) return dismiss();
+      const query = normalize(field.value.slice(1).trim());
+      matches = commands.filter(([, name, keywords = '']) => normalize(name + ' ' + keywords).includes(query));
+      active = 0;
+      palette.hidden = false;
+      renderMenu();
+    });
+    field.addEventListener('keydown', event => {
+      if (palette.hidden) return;
+      if (event.key === 'Escape') { event.preventDefault(); dismiss(); }
+      if (event.key === 'Enter' && matches.length) { event.preventDefault(); choose(active); }
+      if (['ArrowDown', 'ArrowUp'].includes(event.key) && matches.length) {
+        event.preventDefault();
+        active = (active + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+        renderMenu();
+        list.children[active].scrollIntoView({ block: 'nearest' });
+      }
+    });
+    function createPage() {
+      const name = title.value.trim();
+      title.value = name;
+      if (!form.reportValidity()) return;
+      child.textContent = name;
+      childDraft = '';
+      closeForm();
+      showPage(true);
+    }
+
+    form.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); closeForm(); }
+      if (event.key === 'Enter' && event.target === title) { event.preventDefault(); createPage(); }
+      if (event.key !== 'Tab') return;
+      const actions = form.querySelectorAll('input, select, button');
+      const first = actions[0];
+      const last = actions[actions.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+    form.querySelector('.cancel').addEventListener('click', closeForm);
+    form.querySelector('.primary').addEventListener('click', createPage);
+    parent.disabled = true;
+    parent.addEventListener('click', () => showPage(false));
+    child.addEventListener('click', () => showPage(true));
+  })();
+</script>

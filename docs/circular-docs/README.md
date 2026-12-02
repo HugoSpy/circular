@@ -2,6 +2,12 @@
 
 Socle du service documentaire privé. Le navigateur utilise l’interface React/TypeScript. FastAPI sert cette interface et l’API sur une même origine. PostgreSQL conserve les identités et les sessions. Le [contrat du lot 1](identite.md) décrit le provisionnement et les réponses de l’API. Le [contrat du lot 2](espaces.md) décrit les espaces privés, les invitations et l’arborescence. Le [contrat du lot 3](edition.md) décrit l’éditeur et l’historique des révisions. Le [contrat du lot 4](liens.md) décrit les références et la recherche. Le [contrat du lot 5](corbeille-export.md) décrit la corbeille et l’export Markdown. Le [rapport du lot 6](recette-pilote.md) donne les résultats et les commandes de la recette locale.
 
+## Créer une sous-page
+
+Dans l’éditeur visuel, taper `/` au début d’un paragraphe, puis choisir « Créer une sous-page ». Le formulaire propose la page actuelle comme parent. Le menu regroupe les commandes d’insertion et de mise en forme.
+
+Le périmètre validé le 2 décembre 2026 couvre la suppression de la barre de mise en forme et le déplacement de la création de sous-page dans le menu `/` sur ordinateur et mobile. [Maquette validée](mockups/menu-sous-page.html)
+
 ## Démarrer en local
 
 Exécuter les commandes ci-dessous à la racine du dépôt du service Circular Docs. Voir le [plan d’implémentation](../knowledge-workspace-implementation-plan.md) pour les lots suivants.

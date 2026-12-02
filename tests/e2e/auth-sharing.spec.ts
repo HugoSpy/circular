@@ -1,5 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { python } from '../../scripts/python-path.mjs';
 import { CircularPage } from './pages/circular-page';
 import { createEmptyWorkspace } from './workspace-setup';
 
@@ -41,6 +43,77 @@ async function members(page: Page, project: string) {
   await page.getByRole('button', { name: `Membres de ${project}`, exact: true }).click();
   return page.getByRole('dialog', { name: `Membres de ${project}`, exact: true });
 }
+
+test.describe('rappel de vérification', () => {
+  test.use({ hasTouch: true });
+
+  test('le rappel de vérification se ferme dans l’onglet jusqu’à la prochaine connexion', async ({ app, page, server, context }) => {
+    const sessionUrl = server.url + '/api/auth/me';
+    const current = await page.request.get(sessionUrl);
+    expect(current.ok()).toBeTruthy();
+    const { user } = await current.json();
+    // Reproduit un compte historique avec une adresse encore non confirmée.
+    execFileSync(python, ['-c', [
+      'import sqlite3, sys',
+      'with sqlite3.connect(sys.argv[1]) as database:',
+      '    database.execute("UPDATE users SET email_verified = 0 WHERE id = ?", (int(sys.argv[2]),))',
+    ].join('\n'), server.database, String(user.id)]);
+    await context.setExtraHTTPHeaders({});
+    await app.page.reload();
+
+    const reminder = page.getByRole('complementary', { name: 'Rappel de vérification' });
+    const dismiss = reminder.getByRole('button', { name: 'Fermer le rappel' });
+    const resend = reminder.getByRole('button', { name: 'Renvoyer le lien' });
+    const heading = page.getByRole('main').getByRole('heading', { level: 1 });
+    await expect(heading).toBeVisible();
+    await resend.click();
+    await expect(reminder.getByRole('status').filter({ hasText: 'un lien vient d’être envoyé' })).toBeVisible();
+    await resend.focus();
+    await page.keyboard.press('Tab');
+    await expect(dismiss).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(reminder).toHaveCount(0);
+    await expect(heading).toBeFocused();
+
+    await page.getByRole('button', { name: 'Docs', exact: true }).click();
+    await expect(page.getByRole('main').getByRole('heading', { name: 'Docs', exact: true })).toBeVisible();
+    await expect(reminder).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('main').getByRole('heading', { name: 'Docs', exact: true })).toBeVisible();
+    await expect(reminder).toHaveCount(0);
+    expect((await (await page.request.get(sessionUrl)).json()).emailVerified).toBe(false);
+
+    await page.getByRole('button', { name: /Tous les tickets/ }).click();
+    await logout(page);
+    await login(page, user.email, 'Browser-test-passphrase-2026!');
+    await expect(reminder).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const resendUrl = server.url + '/api/auth/verification/resend-current';
+    let releaseResponse!: () => void;
+    const held = new Promise<void>(resolve => { releaseResponse = resolve; });
+    await page.route(resendUrl, async route => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    try {
+      const response = page.waitForResponse(item => item.url() === resendUrl && item.request().method() === 'POST');
+      await resend.tap();
+      await expect(reminder.getByRole('button', { name: 'Envoi…' })).toBeDisabled();
+      const closeBox = await dismiss.boundingBox();
+      const resendBox = await reminder.getByRole('button', { name: 'Envoi…' }).boundingBox();
+      expect(closeBox!.height).toBeGreaterThanOrEqual(44);
+      expect(closeBox!.y + closeBox!.height).toBeLessThan(resendBox!.y);
+      await dismiss.tap();
+      await expect(reminder).toHaveCount(0);
+      releaseResponse();
+      expect((await response).status()).toBe(202);
+      await expect(reminder).toHaveCount(0);
+    } finally {
+      releaseResponse();
+    }
+  });
+});
 
 test('inscription EPITA, connexion pseudo, changement de mot de passe et déconnexion', async ({ page, server }, testInfo) => {
   await page.goto(server.url);

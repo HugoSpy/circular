@@ -60,6 +60,8 @@ test('un membre en lecture reçoit une mention puis perd le document lors du ret
     await participant.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(participantMain.getByText('Lecture seule', { exact: true })).toBeVisible();
     await expect(participantBody).toHaveAttribute('aria-readonly', 'true');
+    await participantBody.press('/');
+    await expect(participant.getByRole('option', { name: 'Créer une sous-page', exact: true })).toHaveCount(0);
     await expect(participantMain.getByRole('button', { name: 'Historique', exact: true })).toHaveCount(0);
     await participantMain.getByRole('button', { name: 'Notifications · non lues', exact: true }).tap();
     const inbox = participant.getByRole('dialog', { name: 'Notifications Docs', exact: true });

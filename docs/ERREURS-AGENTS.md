@@ -176,3 +176,33 @@ Format d’une entrée
 - Fait observé — L’inspection du premier commit isolé a repéré deux liens symboliques vers les dépendances locales.
 - Cause — Une préparation de branche avait ajouté des chemins de travail au lot des fichiers à publier.
 - Règle vérifiable — Avant tout envoi, inspecter `git ls-tree -r HEAD` pour les liens symboliques et comparer la liste complète des fichiers à la branche cible. Retirer du commit l’environnement Python et les modules Node.
+
+### 2026-12-02 — Maquette du menu de sous-page dans Docs
+
+- Fait observé — La création simulée fonctionnait dans une page autonome et restait bloquée dans l’aperçu intégré.
+- Cause — L’iframe de prévisualisation bloque les soumissions de formulaire. La simulation dépendait de l’événement de soumission.
+- Règle vérifiable — Déclencher les actions simulées par un bouton et conserver la validation des champs. Rejouer le parcours complet dans l’iframe utilisée par l’aperçu.
+- Fait observé — La régénération de l’aperçu a d’abord échoué car le fichier temporaire existait déjà.
+- Cause — L’outil de rendu exige une option explicite pour remplacer sa sortie.
+- Règle vérifiable — Passer `--force` pour régénérer un aperçu temporaire déjà créé pour la tâche.
+
+### 2026-12-02 — Intégration du menu de sous-page dans Docs
+
+- Fait observé — La première recette refusait une création soumise avant la fin de l’enregistrement automatique. Le test d’historique attendait ensuite un numéro fixe après l’ajout d’un paragraphe.
+- Cause — Le formulaire traitait un enregistrement en cours comme un échec. Le test supposait que la préparation de la commande ne créait aucune révision.
+- Règle vérifiable — Attendre l’enregistrement du brouillon avant la création et calculer la révision restaurée à partir de la révision courante retournée par l’API.
+- Fait observé — Deux parcours Playwright ne trouvaient ni l’option d’insertion au toucher ni la sous-page imbriquée après rechargement.
+- Cause — Le curseur n’était pas placé dans le paragraphe après le bloc intégré. Le filtre de l’arborescence recherchait la région depuis l’intérieur de la ligne.
+- Règle vérifiable — Cibler le paragraphe d’insertion et ancrer le localisateur enfant d’un filtre `has` à la page avant de vérifier l’imbrication.
+- Fait observé — Le premier contrôle complémentaire de la mise en forme n’atteignait pas Docs avec un compte neuf.
+- Cause — Le scénario avait confirmé l’adresse et omis les étapes de profil et de création d’espace.
+- Règle vérifiable — Préparer un espace dont l’accueil est terminé avant d’ouvrir Docs avec un compte de test.
+
+### 2026-12-02 — Fermeture du rappel de vérification
+
+- Fait observé — Le premier patch a été rejeté car son contexte dans le README ne correspondait pas à une ligne entière.
+- Cause — Le repère choisi était un extrait de paragraphe.
+- Règle vérifiable — Ancrer les insertions documentaires à un titre ou à une ligne complète vérifiée.
+- Fait observé — Le premier parcours de reconnexion ne trouvait pas « Mon compte » après le passage par Docs.
+- Cause — Le test utilisait la commande de déconnexion depuis la vue Docs, où le bouton de compte est absent.
+- Règle vérifiable — Revenir à la liste de tickets et vérifier la présence du bouton de compte avant la déconnexion.

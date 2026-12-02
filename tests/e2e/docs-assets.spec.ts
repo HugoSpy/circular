@@ -19,7 +19,9 @@ test('un fichier privé survit à la création d’une page depuis un modèle', 
   await expect(editor.getByRole('link', { name: 'Support.pdf' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: /^Enregistré$/ })).toBeVisible();
 
-  await main.getByRole('button', { name: '+ Bloc', exact: true }).click();
+  await editor.press('ControlOrMeta+End');
+  await editor.press('Enter');
+  await page.keyboard.type('/image');
   await page.getByRole('option', { name: 'Image', exact: true }).click();
   const imageForm = page.getByRole('dialog', { name: 'Insérer une image' });
   const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jcWQAAAAASUVORK5CYII=', 'base64');

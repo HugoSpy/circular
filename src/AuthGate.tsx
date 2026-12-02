@@ -1,9 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, CheckCircle, EnvelopeSimple, LockKey, SignOut } from '@phosphor-icons/react';
+import { ArrowRight, CheckCircle, EnvelopeSimple, LockKey, SignOut, X } from '@phosphor-icons/react';
 import { api, ApiError, setCsrfToken, setWorkspaceId } from './api';
 import type { AuthSession, User } from './types';
 import { Dialog, ErrorMessage, message } from './ui';
 import './account-features.css';
+
+const verificationReminderKey = 'circular:verification-reminder-dismissed';
+
+function isVerificationReminderDismissed(userId: number) {
+  try { return sessionStorage.getItem(verificationReminderKey) === String(userId); }
+  catch { return false; }
+}
+
+function storeVerificationReminderDismissal(userId?: number) {
+  try {
+    if (userId === undefined) sessionStorage.removeItem(verificationReminderKey);
+    else sessionStorage.setItem(verificationReminderKey, String(userId));
+  } catch { /* The in-memory dismissal remains available. */ }
+}
 
 export function AuthGate({ children, mcpLogin = false }: { mcpLogin?: boolean; children: (user: User, endSession: (notice?: string) => void, updateUser: (user: User) => void) => ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -13,15 +27,17 @@ export function AuthGate({ children, mcpLogin = false }: { mcpLogin?: boolean; c
   const [attempt, setAttempt] = useState(0);
   const [verification, setVerification] = useState<{ phase: 'loading' | 'confirmed' | 'invalid'; session?: AuthSession } | null>(null);
   const [verificationError, setVerificationError] = useState('');
-  const [resending, setResending] = useState(false);
-  const [resendNotice, setResendNotice] = useState('');
+  const [verificationDismissed, setVerificationDismissed] = useState(false);
   const confirmationStarted = useRef(false);
-  function authenticated(value: AuthSession) {
+  function authenticated(value: AuthSession, resume = false) {
+    if (!resume || value.emailVerified) storeVerificationReminderDismissal();
+    setVerificationDismissed(resume && !value.emailVerified && isVerificationReminderDismissed(value.user.id));
     setCsrfToken(value.csrfToken);
     setSession(value);
     setNotice('');
   }
   function endSession(text = '') {
+    storeVerificationReminderDismissal();
     setCsrfToken();
     setWorkspaceId();
     setSession(null);
@@ -32,9 +48,10 @@ export function AuthGate({ children, mcpLogin = false }: { mcpLogin?: boolean; c
     let active = true;
     setLoading(true);
     setError('');
-    api.me().then(value => { if (active) authenticated(value); }).catch(error => {
+    api.me().then(value => { if (active) authenticated(value, true); }).catch(error => {
       if (!active) return;
-      if (!(error instanceof ApiError && error.status === 401)) setError(message(error));
+      if (error instanceof ApiError && error.status === 401) storeVerificationReminderDismissal();
+      else setError(message(error));
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [attempt]);
@@ -71,8 +88,48 @@ export function AuthGate({ children, mcpLogin = false }: { mcpLogin?: boolean; c
   if (verification?.phase === 'confirmed' && verification.session) return <main className="auth-shell"><div className="auth-card"><Brand /><CheckCircle size={34} aria-hidden="true" /><p className="auth-eyebrow">ADRESSE CONFIRMÉE</p><h1>Votre compte est prêt</h1><p className="auth-intro">Votre adresse e-mail est confirmée. Vous pouvez maintenant ouvrir votre espace Circular.</p><button className="button primary auth-submit" onClick={() => { const value = verification.session!; setVerification(null); authenticated(value); }}>Continuer vers mon espace<ArrowRight size={17} aria-hidden="true" /></button></div></main>;
   if (loading) return <main className="auth-shell"><div className="auth-card"><Brand /><p role="status">Ouverture de votre espace…</p></div></main>;
   if (error) return <main className="auth-shell"><div className="auth-card"><Brand /><h1>Connexion au serveur</h1><ErrorMessage>{error}</ErrorMessage><button className="button primary" onClick={() => setAttempt(value => value + 1)}>Réessayer</button></div></main>;
-  if (session) return <>{children(session.user, endSession, user => setSession(current => current ? { ...current, user } : current))}{!session.emailVerified && <div className="verification-banner" role="status"><EnvelopeSimple size={18} aria-hidden="true" /><span>Confirmez votre adresse e-mail pour accepter les invitations.</span><button className="button subtle" disabled={resending} onClick={() => { setResending(true); setResendNotice(''); api.resendCurrentVerification().then(result => setResendNotice(result.message)).catch(error => setResendNotice(message(error))).finally(() => setResending(false)); }}>{resending ? 'Envoi…' : 'Renvoyer le lien'}</button>{resendNotice && <span>{resendNotice}</span>}</div>}</>;
+  if (session) return <>
+    {children(session.user, endSession, user => setSession(current => current ? { ...current, user } : current))}
+    {!session.emailVerified && !verificationDismissed && <VerificationReminder key={session.user.id} dismiss={() => {
+      storeVerificationReminderDismissal(session.user.id);
+      setVerificationDismissed(true);
+    }} />}
+  </>;
   return <LoginForm mcpLogin={mcpLogin} notice={notice} verificationError={verificationError} onAuthenticated={authenticated} />;
+}
+
+function VerificationReminder({ dismiss }: { dismiss: () => void }) {
+  const [resending, setResending] = useState(false);
+  const [resendNotice, setResendNotice] = useState('');
+
+  async function resend() {
+    setResending(true);
+    setResendNotice('');
+    try { setResendNotice((await api.resendCurrentVerification()).message); }
+    catch (error) { setResendNotice(message(error)); }
+    finally { setResending(false); }
+  }
+
+  function close() {
+    dismiss();
+    const target = document.querySelector<HTMLElement>('main h1[tabindex]')
+      ?? document.querySelector<HTMLElement>('main button:not(:disabled)');
+    target?.focus({ preventScroll: true });
+  }
+
+  return <aside className="verification-banner" aria-label="Rappel de vérification">
+    <div className="verification-banner-copy" role="status">
+      <EnvelopeSimple size={18} aria-hidden="true" />
+      <span>Confirmez votre adresse e-mail pour accepter les invitations.</span>
+    </div>
+    <button className="button verification-banner-resend" type="button" disabled={resending} onClick={() => void resend()}>
+      {resending ? 'Envoi…' : 'Renvoyer le lien'}
+    </button>
+    <button className="icon-button verification-banner-dismiss" type="button" aria-label="Fermer le rappel" onClick={close}>
+      <X size={18} aria-hidden="true" />
+    </button>
+    <p className="verification-banner-feedback" role="status">{resendNotice}</p>
+  </aside>;
 }
 
 function Brand() { return <div className="auth-brand"><span className="brand-mark" aria-hidden="true" /><span>Circular</span></div>; }

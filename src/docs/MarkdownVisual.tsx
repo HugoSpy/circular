@@ -9,7 +9,7 @@ import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import { DocsEmbeddedView, isViewReference } from './DocsEmbeddedView';
 import { InternalPageLink, ReferenceTitles } from './InternalPageLink';
-import { BlockInsertion, BlockMenu, blockCommands, openBlockMenu } from './BlockInsertion';
+import { BlockInsertion, BlockMenu } from './BlockInsertion';
 import { AttachmentLinks, DocsAttachment, DocsCallout, isAttachment } from './DocsRichBlocks';
 import { escapeLabel, type AttachmentKind, type AttachmentRequest, type EmbeddedRequest, type LinkRequest, type LinkValue, type OpenDoc } from './api';
 
@@ -54,37 +54,61 @@ const extensions = [
   TaskItem.configure({ nested: true }),
 ];
 
-export function MarkdownVisual({ value, onChange, onUnsupported, readOnly, references, openLinks, visualLink, openDoc, openAttachment, openEmbedded, assetHref }: {
+export function MarkdownVisual({ value, onChange, onUnsupported, readOnly, references, openLinks, visualLink, openDoc, openAttachment, openEmbedded, createSubpage, assetHref }: {
   value: string; onChange: (markdown: string) => void; onUnsupported: () => void; readOnly: boolean;
   references: ReadonlyMap<string, string>; openLinks: (request: LinkRequest) => void;
   openDoc: OpenDoc;
   openAttachment?: (request: AttachmentRequest) => void;
   openEmbedded?: (request: EmbeddedRequest) => void;
+  createSubpage?: () => void;
   assetHref?: (id: string, preview?: boolean) => string;
   visualLink: RefObject<((kind: LinkValue['kind']) => void) | null>;
 }) {
   const last = useRef<string | undefined>(undefined);
-  const callbacks = useRef({ onChange, onUnsupported, openLinks, openAttachment, openEmbedded });
-  callbacks.current = { onChange, onUnsupported, openLinks, openAttachment, openEmbedded };
+  const callbacks = useRef({ onChange, onUnsupported, openLinks, openAttachment, openEmbedded, createSubpage });
+  callbacks.current = { onChange, onUnsupported, openLinks, openAttachment, openEmbedded, createSubpage };
   const [error, setError] = useState('');
   const [menu, setMenu] = useState<ComponentProps<typeof BlockMenu>['menu'] | null>(null);
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
-  const attach = useMemo(() => (kind: AttachmentKind) => {
-    const current = editorRef.current;
-    if (!current || current.isDestroyed) return;
-    const { from, to } = current.state.selection;
-    callbacks.current.openAttachment?.({ kind, insert(id, label) {
-      if (!current.isDestroyed) current.chain().focus().insertContentAt({ from, to }, {
-        type: 'docsAttachment', attrs: { id, label: escapeLabel(label), image: kind === 'image' },
+  const actions = useMemo(() => ({
+    attach(kind: AttachmentKind) {
+      const current = editorRef.current;
+      if (!current || current.isDestroyed) return;
+      const { from, to } = current.state.selection;
+      callbacks.current.openAttachment?.({ kind, insert(id, label) {
+        if (!current.isDestroyed) current.chain().focus().insertContentAt({ from, to }, {
+          type: 'docsAttachment', attrs: { id, label: escapeLabel(label), image: kind === 'image' },
+        }).run();
+      } });
+    },
+    chooseView(request: EmbeddedRequest) { callbacks.current.openEmbedded?.(request); },
+    createSubpage() { callbacks.current.createSubpage?.(); },
+    openExternalLink() {
+      const current = editorRef.current;
+      if (!current || current.isDestroyed) return;
+      const url = window.prompt('Adresse du lien', current.getAttributes('link').href ?? '');
+      if (url === null) return;
+      const address = url.trim();
+      if (!address) {
+        current.chain().focus().extendMarkRange('link').unsetLink().run();
+        return;
+      }
+      if (!safeLink(address)) {
+        setError('Saisissez une adresse HTTP, HTTPS ou un lien de page Circular Docs.');
+        return;
+      }
+      current.chain().focus().insertContent({
+        type: 'text', text: address, marks: [{ type: 'link', attrs: { href: address } }],
       }).run();
-    } });
-  }, []);
-  const chooseView = useMemo(() => (request: EmbeddedRequest) => callbacks.current.openEmbedded?.(request), []);
-  const editorExtensions = useMemo(() => [...extensions, BlockInsertion.configure({ onMenu: setMenu, attach, chooseView })], [attach, chooseView]);
+      setError('');
+    },
+  }), []);
+  const editorExtensions = useMemo(() => [...extensions, BlockInsertion.configure({ onMenu: setMenu, actions })], [actions]);
   const editor = useEditor({
     extensions: editorExtensions, content: '', editable: !readOnly, immediatelyRender: false,
     editorProps: { attributes: { role: 'textbox', 'aria-label': 'Contenu de la page',
-      'aria-multiline': 'true', 'aria-readonly': String(readOnly) } },
+      'aria-multiline': 'true', 'aria-readonly': String(readOnly),
+      ...(readOnly ? {} : { 'aria-placeholder': 'Tapez / pour insérer un bloc' }) } },
     onUpdate({ editor: changed }) {
       const serialized = changed.getMarkdown();
       last.current = serialized;
@@ -150,45 +174,13 @@ export function MarkdownVisual({ value, onChange, onUnsupported, readOnly, refer
 
   if (!editor) return <p role="status">Chargement de l’éditeur…</p>;
 
-  const formatters = [
-    { name: 'Gras', label: <b>G</b>, apply: () => editor.chain().focus().toggleBold().run() },
-    { name: 'Italique', label: <i>I</i>, apply: () => editor.chain().focus().toggleItalic().run() },
-    ...[blockCommands.heading, blockCommands.bulletList, blockCommands.orderedList, blockCommands.taskList, blockCommands.quote]
-      .map(command => ({ ...command.toolbar, apply: () => command.apply(editor.chain().focus()).run() })),
-    { name: 'Code en ligne', label: '< />', apply: () => editor.chain().focus().toggleCode().run() },
-    { ...blockCommands.codeBlock.toolbar, apply: () => blockCommands.codeBlock.apply(editor.chain().focus()).run() },
-  ];
-
-  function addLink() {
-    if (!editor) return;
-    const url = window.prompt('Adresse du lien', editor.getAttributes('link').href ?? '');
-    if (url === null) return;
-    const value = url.trim();
-    if (!value) {
-      editor.chain().focus().extendMarkRange('link').unsetLink().run();
-      return;
-    }
-    if (!safeLink(value)) { setError('Saisissez une adresse HTTP, HTTPS ou un lien de page Circular Docs.'); return; }
-    if (editor.state.selection.empty && !editor.isActive('link')) {
-      editor.chain().focus().insertContent({ type: 'text', text: value, marks: [{ type: 'link', attrs: { href: value } }] }).run();
-    } else {
-      editor.chain().focus().extendMarkRange('link').setLink({ href: value }).run();
-    }
-    setError('');
-  }
-
   return <>
-    {!readOnly && <div className="markdown-toolbar" role="group" aria-label="Mise en forme">
-      {formatters.map(item => <button key={item.name} className="button" type="button" aria-label={item.name} onClick={item.apply}>{item.label}</button>)}
-      <button className="button" type="button" aria-expanded={!!menu} onClick={() => openBlockMenu(editor)}>+ Bloc</button>
-      <button className="button" type="button" aria-label="Insérer un lien externe" onClick={addLink}>Lien</button>
-    </div>}
     {error && <p role="alert" className="error-message">{error}</p>}
     <AttachmentLinks.Provider value={assetHref ?? (() => '')}>
       <ReferenceTitles.Provider value={{ titles: references, open: openDoc }}>
         <EditorContent className="markdown-visual" editor={editor} />
       </ReferenceTitles.Provider>
     </AttachmentLinks.Provider>
-    {!readOnly && menu && <BlockMenu editor={editor} menu={menu} attach={attach} chooseView={chooseView} />}
+    {!readOnly && menu && <BlockMenu editor={editor} menu={menu} actions={actions} />}
   </>;
 }
